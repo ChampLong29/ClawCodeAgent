@@ -332,6 +332,7 @@ def collect_swe_bench_lite_dev_episode(
     sandbox_python_executable: Optional[str] = None,
     sandbox_evaluator_python_executable: Optional[str] = None,
     manage_agent_sandbox: bool = True,
+    require_initial_test_evidence: bool = False,
 ) -> TrainingEpisodeCollectionResult:
     """Run one Dev issue while keeping evaluator assets outside agent context."""
     if not str(generation_commit).strip():
@@ -617,6 +618,22 @@ def collect_swe_bench_lite_dev_episode(
 
     def configured_agent_factory(cwd: str, inference_config: Dict[str, Any]):
         nonlocal environment_contract
+        if require_initial_test_evidence:
+            episode = json.loads(
+                (Path(cwd).parent / "episode.json").read_text(encoding="utf-8")
+            )
+            initial = episode["metadata"]["initial_check_results"]
+            if len(initial) != 1 or not initial[0].get("tests_executed"):
+                raise BenchmarkError("initial SWE evaluator did not execute its tests")
+            evidence = json.loads(initial[0]["stdout"].strip().splitlines()[-1])
+            runs = evidence.get("runs", {})
+            if (
+                evidence.get("instance_id") != instance_id
+                or evidence.get("evaluation_prepared") is not True
+                or runs.get("fail_to_pass", {}).get("returncode") != 1
+                or runs.get("pass_to_pass", {}).get("returncode") != 0
+            ):
+                raise BenchmarkError("initial SWE target/regression baseline is invalid")
         if sandbox_backend_name == "docker":
             try:
                 import_name = _infer_workspace_import_name(public_task.repo, cwd)

@@ -49,6 +49,34 @@ TaskSpec / TaskSuiteManifest
 
 后续正式训练应以 V2 链路为主；轻量 Rollout 作为探索和人工检查工具继续保留。
 
+<a id="scaffold-matrix"></a>
+### Scaffold 策略迁移基线
+
+第一版复用 SWE-bench Lite Dev 的 Claw Base 配置。两组使用相同的八种工具、工作区限制、预算、提示和独立验证器。`guard` 只开启 `reject_repeated_readonly_actions`，纠正机会保持为零。连续重复此前成功的同一只读请求，且中间无可能改变工作区的操作时，运行时拒绝分发并停止。这一实验衡量拦截带来的收益与误伤，组合工具和自动提取工具留待后续实验。
+
+先在干净的项目提交上冻结运行计划。将下面的两个模型名与后端版本替换为实际配置。示例选用两个已归档的 Dev 仓库，适合检查流程。要主张未见仓库上的迁移效果，应在策略定稿前保留独立的目标仓库，并增加任务数量。
+
+```bash
+python tools/scaffold_matrix.py plan --root .port_sessions/transfer-01 \
+  --source-model MODEL_A REVISION_A --transfer-model MODEL_B REVISION_B \
+  --source-task pydicom__pydicom-1413 --transfer-task pylint-dev__astroid-1196
+python tools/scaffold_matrix.py report --root .port_sessions/transfer-01
+```
+
+这两条命令可离线执行。两模型、两仓库、两个策略生成八个运行单元。计划记录仓库基准提交、数据集版本、镜像摘要和实验代码提交。来源与迁移的角色是实验者预先声明的分组。
+
+正式采样前，按本指南准备所选任务的本地仓库快照、固定摘要 Docker 镜像，以及两个模型各自的 OpenAI 兼容端点。两个端点均应支持工具调用和本实验的推理设置。模型后端版本是运行者声明的版本，请使用可追溯的具体部署版本。每个命令使用相应模型的配置和凭据。
+
+```bash
+python tools/scaffold_matrix.py run --root .port_sessions/transfer-01 \
+  --model MODEL_A --api-config-root /path/to/model-a-config
+python tools/scaffold_matrix.py run --root .port_sessions/transfer-01 \
+  --model MODEL_B --api-config-root /path/to/model-b-config
+python tools/scaffold_matrix.py report --root .port_sessions/transfer-01
+```
+
+每个单元保留首次尝试，重复执行会跳过已占用的单元。中断或基础设施故障会在报告中单列。若需重测，应冻结新目录并保留原结果。报告中差值统一为 guard 减 base，成本指标分别列出数据完整的配对数。每个仓库只有一个任务时，胜负仅描述该案例。
+
 ## 2. 环境准备
 
 要求 Python 3.9 或更高版本。

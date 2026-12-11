@@ -109,6 +109,13 @@ claw benchmark-pi --help
 claw benchmark-compare --help
 ```
 
+Use `python tools/scaffold_matrix.py {plan,run,report} --help` for the two-arm
+SWE-bench Lite Dev transfer experiment. Preserve the frozen commit, disjoint
+source/transfer repositories, and first-attempt records. Keep the guard arm
+identical to Claw Base apart from repeated read-only rejection. Pair only
+completed runs with matching controls. See the scaffold matrix section in
+`TRAINING_GUIDE.md` for the command sequence and outcome semantics.
+
 Run one controlled local SWE-bench Lite Dev comparison or three-arm ablation:
 
 ```bash
