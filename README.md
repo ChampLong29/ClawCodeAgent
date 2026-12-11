@@ -182,6 +182,10 @@ claw agent "修复当前项目并运行测试" \
 
 训练和评测的完整边界与命令见 [`TRAINING_GUIDE.md`](TRAINING_GUIDE.md)。
 
+### Scaffold 跨模型、跨仓库配对实验
+
+用 `tools/scaffold_matrix.py plan` 冻结来源模型、迁移模型、两组互不重叠的代码仓库及代码版本。第一项单变量实验使用同一套 Claw Base 工具，比较关闭与开启重复只读调用拦截后的结果。报告按模型和仓库给出配对胜负、成功率差、Token 和工具调用差值，以及缺失或无效的实验组。运行方法见 [训练与评测指南](TRAINING_GUIDE.md#scaffold-matrix)。
+
 ### Harness 对照方法
 
 项目将模型能力、Harness 基础实现和运行时控制拆成可配对的三层：DeepSeek Harness
