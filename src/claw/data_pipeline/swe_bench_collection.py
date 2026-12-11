@@ -333,8 +333,16 @@ def collect_swe_bench_lite_dev_episode(
     sandbox_evaluator_python_executable: Optional[str] = None,
     manage_agent_sandbox: bool = True,
     require_initial_test_evidence: bool = False,
+    trace_skill: Optional[Dict[str, Any]] = None,
+    trace_skill_mode: Optional[str] = None,
 ) -> TrainingEpisodeCollectionResult:
     """Run one Dev issue while keeping evaluator assets outside agent context."""
+    if trace_skill is not None or trace_skill_mode is not None:
+        from ..benchmark.trace_skills import validate_skill
+
+        if trace_skill_mode not in {"hint", "learned"} or trace_skill is None:
+            raise BenchmarkError("a trace skill requires a packet and hint or learned mode")
+        validate_skill(trace_skill)
     if not str(generation_commit).strip():
         raise BenchmarkError("generation_commit must not be empty")
     if not 0.0 <= temperature <= 2.0:
@@ -451,6 +459,11 @@ def collect_swe_bench_lite_dev_episode(
     if instance_id not in tasks:
         raise BenchmarkError(f"instance is not in selected pilot: {instance_id}")
     public_task = tasks[instance_id]
+    if trace_skill is not None and any(
+        source["repository"].casefold() == public_task.repo.casefold()
+        or source["task_id"] == instance_id for source in trace_skill["sources"]
+    ):
+        raise BenchmarkError("transfer repository overlaps the frozen skill's source archives")
     private_bundle = benchmark.load_evaluation_bundle(instance_id)
     output = Path(output_root).resolve()
     if output.exists():
@@ -504,6 +517,9 @@ def collect_swe_bench_lite_dev_episode(
         decoding_config["max_tokens"] = max_tokens
     if thinking_mode is not None:
         decoding_config["thinking_mode"] = thinking_mode
+    if trace_skill is not None:
+        decoding_config["trace_skill_mode"] = trace_skill_mode
+        decoding_config["trace_skill_sha256"] = trace_skill["sha256"]
     decoding_config["sandbox_backend"] = sandbox_backend_name
     if sandbox_backend_name == "docker":
         decoding_config["sandbox_image"] = str(sandbox_image)
@@ -709,10 +725,18 @@ def collect_swe_bench_lite_dev_episode(
             setattr(agent, "command_runner", agent_command_runner)
         return agent
 
+    def agent_with_trace_skill(cwd: str, inference_config: Dict[str, Any]):
+        from ..benchmark.trace_skill_runtime import install_trace_skill, install_trace_skill_hint
+
+        agent = configured_agent_factory(cwd, inference_config)
+        install = install_trace_skill if trace_skill_mode == "learned" else install_trace_skill_hint
+        install(agent, trace_skill)
+        return agent
+
     adapter = LocalAgentTrainingAdapter(
         output / "episodes",
         project_root=config_root,
-        agent_factory=configured_agent_factory,
+        agent_factory=agent_with_trace_skill if trace_skill is not None else configured_agent_factory,
         model_ref=str(resolved_model),
         runtime_version=runtime_version,
         prompt_version=prompt_version,

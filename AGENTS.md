@@ -116,6 +116,12 @@ identical to Claw Base apart from repeated read-only rejection. Pair only
 completed runs with matching controls. See the scaffold matrix section in
 `TRAINING_GUIDE.md` for the command sequence and outcome semantics.
 
+Use `tools/trace_skill_experiment.py fit` on archived source episodes and
+`transfer` on disjoint target repositories to compare atomic tools, a written
+recipe, and that recipe plus its callable implementation. Preserve source
+lineage, observed child dispatches, and first-run verification records.
+`tools/demo_trace_skill.py` exercises this mechanism with a scripted client.
+
 Run one controlled local SWE-bench Lite Dev comparison or three-arm ablation:
 
 ```bash

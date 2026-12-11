@@ -77,6 +77,29 @@ python tools/scaffold_matrix.py report --root .port_sessions/transfer-01
 
 每个单元保留首次尝试，重复执行会跳过已占用的单元。中断或基础设施故障会在报告中单列。若需重测，应冻结新目录并保留原结果。报告中差值统一为 guard 减 base，成本指标分别列出数据完整的配对数。每个仓库只有一个任务时，胜负仅描述该案例。
 
+<a id="trace-skill"></a>
+### 从来源轨迹归纳工具并部署到另一仓库
+
+离线演示使用脚本模型产生真实运行时事件，冻结 `skill.json` 后重新加载到目标智能体。输出目录须为新目录。查看 `summary.json` 可分别比较模型调用和底层操作次数。
+
+```bash
+python tools/demo_trace_skill.py --output .port_sessions/trace-skill-demo
+```
+
+正式拟合读取 SWE-bench Lite Dev collector 归档。每个输入目录都需包含 `collection-manifest.json`、`task-spec.json` 以及完整的 `episodes/` 轨迹及其侧文件。选择同一来源模型的至少两个不同任务。只有在它们的轨迹中实际出现同一种合格的两步观察才会生成候选。所有读过的来源仓库都会进入排除名单。
+
+```bash
+python tools/trace_skill_experiment.py fit \
+  --source /path/to/source-episode-a --source /path/to/source-episode-b \
+  --out .port_sessions/trace-skill-fit/skill.json
+python tools/trace_skill_experiment.py transfer \
+  --skill .port_sessions/trace-skill-fit/skill.json \
+  --target-task pylint-dev__astroid-1196 --model TARGET_MODEL \
+  --backend-version TARGET_REVISION --plan-only
+```
+
+示例目标要求两个来源均不属于 `pylint-dev/astroid`。在干净提交上检查计划后，使用上一节相同的 Docker、任务快照和 OpenAI 兼容端点，把 `--plan-only` 换为 `--api-config-root /path/to/config --output .port_sessions/trace-transfer-01` 即可运行三组。保留每个实验组的首次尝试及其验证记录。`report.json` 分开记录模型调用次数、顶层工具调用、组合工具采用情况及展开后的原子操作次数；没有计量的 Token 保持为空。
+
 ## 2. 环境准备
 
 要求 Python 3.9 或更高版本。

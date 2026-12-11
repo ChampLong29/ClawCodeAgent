@@ -7,6 +7,16 @@ Claw Code Agent 是一个用 Python 实现的本地编码智能体运行时。�
 - 作为可直接使用的本地 Coding Agent，通过 CLI、REPL、TUI、Web 和外部平台桥接完成代码任务。
 - 作为可研究、可复现的 Agent 训练与评测底座，保存完整轨迹、验证证据、版本和成本信息。
 
+### 从编码经验中归纳新工具
+
+Claw 可以从多个来源任务的执行轨迹中发现重复的两步只读操作，把参数抽象为槽位，冻结为另一个智能体可选择的工具。在目标仓库上，可以比较原子工具、文字配方、文字配方加可执行工具三种条件。一个可复现的离线实验同时展示了少一次模型往返和多一次无用读取的案例。
+
+```bash
+python tools/demo_trace_skill.py --output .port_sessions/trace-skill-demo
+```
+
+实验设计和归档格式见[研究问题与对照设计](docs/roadmap/trace-skill-transfer.md)和[运行指南](TRAINING_GUIDE.md#trace-skill)。
+
 > 证据状态：核心 Agent、Lifecycle/DevFlow、会话与上下文管理、插件/MCP、训练 Rollout、版本化任务集和可审计 Benchmark 均已有实现。SWE-bench Lite 已完成固定版本数据快照、20 题筛选（18 题通过本地准入）、多组冻结 Dev Episode、跨模型 Tool UX 对照和官方 Harness 兼容性复评。所有结果按“实现证据、机制证据、兼容性证据和正式 Benchmark”分层记录，避免把小样本或修复过的环境误报为排行榜成绩。
 
 跨设备继续实验或训练时，从 [`TRAINING_HANDOFF.md`](TRAINING_HANDOFF.md) 开始；其中列出不会随 Git 迁移的本地资产、环境重建、已完成四臂证据和后续 LoRA 门槛。

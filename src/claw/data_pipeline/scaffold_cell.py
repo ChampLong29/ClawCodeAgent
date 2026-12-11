@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 
 from ..api_config import APIConfigRuntime, APIProvider
@@ -49,6 +49,8 @@ def _trace_facts(path: Path) -> Dict[str, Any]:
     tests_seen = False
     policy_stop = False
     guard_rejections = 0
+    composite_calls = 0
+    nested_dispatches = 0
     for event in trajectory.events:
         if event.event_type == "model_response":
             responses.append(recorder.resolve_payload(event))
@@ -70,6 +72,16 @@ def _trace_facts(path: Path) -> Dict[str, Any]:
             if tool.get("rejected_before_dispatch"):
                 guard_rejections += int(tool.get("repeated_action") is True)
                 continue
+            if tool.get("actual_tool_name") == "trace_observe" and not tool.get("hook_cancelled"):
+                composite_calls += 1
+                result = tool.get("result")
+                if isinstance(result, dict) and "primitive_dispatches" in result:
+                    count = result["primitive_dispatches"]
+                    if type(count) is not int or count < 0:
+                        raise BenchmarkError("invalid composite dispatch count")
+                    nested_dispatches += count
+                elif tool.get("ok"):
+                    raise BenchmarkError("missing composite dispatch evidence")
             if tool.get("actual_tool_name") == "bash":
                 result = tool.get("result")
                 if tool.get("ok") and (
@@ -114,6 +126,9 @@ def _trace_facts(path: Path) -> Dict[str, Any]:
     return {
         "response_model": observed_models.pop(),
         "guard_rejections": guard_rejections,
+        "model_calls": len(responses),
+        "trace_skill_calls": composite_calls,
+        "nested_primitive_dispatches": nested_dispatches,
         "system_fingerprint": next(iter(fingerprints), None),
         "tokens": tokens,
     }
@@ -129,6 +144,7 @@ def run_cell(
     api_config_root: Path,
     output_root: Path,
     generation_commit: str,
+    trace_skill: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Return a packet for one declared arm. A used output path is never reused."""
     output = Path(output_root).resolve()
@@ -147,7 +163,15 @@ def run_cell(
     if output.exists():
         raise FileExistsError(output)
     try:
-        profile = resolve_scaffold_profile(arm)
+        skill_arm = arm in {"hint", "learned"}
+        if skill_arm != (trace_skill is not None):
+            raise BenchmarkError("only the hint and learned arms require a frozen trace skill")
+        if skill_arm:
+            from ..benchmark.trace_skills import validate_skill
+
+            validate_skill(trace_skill)
+            packet["trace_skill_sha256"] = trace_skill["sha256"]
+        profile = resolve_scaffold_profile("base" if skill_arm else arm)
         if not backend_version.strip() or not generation_commit.strip():
             raise BenchmarkError("missing model or code revision")
         environments = _read(_ENVIRONMENTS)
@@ -218,6 +242,8 @@ def run_cell(
             sandbox_python_executable=env["task_python"],
             sandbox_evaluator_python_executable=env.get("evaluator_python"),
             require_initial_test_evidence=True,
+            trace_skill=trace_skill,
+            trace_skill_mode=arm if skill_arm else None,
         )
         episode = collection.episodes[0]
         packet.update(

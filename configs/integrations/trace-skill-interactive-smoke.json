@@ -1,0 +1,104 @@
+{
+  "schema": "claw.trace_skill_interactive_smoke.v1",
+  "purpose": "Tool adoption and real execution on one local synthetic maintenance task; descriptive mechanism check only.",
+  "transport": "Separate ChatGPT Work Mode agents returned unscripted OpenAI-style choices to LocalCodingAgent over a local file relay. No provider token counts, pricing or exact served model revision were available.",
+  "source": "Two scripted fixture episodes from demo_trace_skill.py. Target arms received the same maintenance request in fresh copies of packing.py. Workers could read their model-visible messages and tool schemas. First attempts within each configuration.",
+  "task": "Fix packages() in packing.py: a streaming consumer sees an extra empty tuple when the input is empty or fills its final package exactly. Preserve lazy iteration, input order and existing capacity validation.",
+  "initial_source": "\"\"\"Support deployment manifests with a soft maximum number of entries per package.\"\"\"\nfrom dataclasses import dataclass\nfrom typing import Iterable\n\n@dataclass(frozen=True)\nclass Entry:\n    code: str\n    weight: int\n\ndef packages(entries: Iterable[Entry], max_entries: int):\n    \"\"\"Yield tuples of entries, in input order, without emitting any empty tuples.\"\"\"\n    if max_entries < 1:\n        raise ValueError(\"max_entries must be positive\")\n    pending = []\n    for entry in entries:\n        pending.append(entry)\n        if len(pending) == max_entries:\n            yield tuple(pending)\n            pending.clear()\n    yield tuple(pending)\n",
+  "verification": "Compare outputs for input lengths 0 through 7 and capacities 1,2,3,8 against slicing in original order. Require ValueError for zero capacity.",
+  "frozen_recipe": {
+    "schema": "claw.trace_skill.v1",
+    "sha256": "517f9a6fb7cdcd670d55e75f2392e592d0f63ce3e383e5e2d7df4e617ae531fa",
+    "slots": {
+      "path": "string"
+    },
+    "sources": [
+      {
+        "model": "scripted-source",
+        "occurrences": 1,
+        "repository": "fixtures/fixture-meters",
+        "task_id": "fixture-meters",
+        "task_ref": "fixture-meters",
+        "trajectory_sha256": "b4d3c8c65dbe1f432526be6e3e157c3edac56a589761d777b45641f7a27bde6c"
+      },
+      {
+        "model": "scripted-source",
+        "occurrences": 1,
+        "repository": "fixtures/fixture-quotes",
+        "task_id": "fixture-quotes",
+        "task_ref": "fixture-quotes",
+        "trajectory_sha256": "54c83c658ee74c6e42c771242460a91bb0d732650c1974dfca72e0a3b09f890a"
+      }
+    ],
+    "steps": [
+      {
+        "bindings": {
+          "path": "path"
+        },
+        "tool": "code_outline"
+      },
+      {
+        "bindings": {
+          "path": "path"
+        },
+        "tool": "read_file"
+      }
+    ]
+  },
+  "arms": {
+    "atomic": {
+      "model_decisions": 4,
+      "tools": [
+        "code_outline",
+        "read_file",
+        "edit_file"
+      ],
+      "child_dispatches": [],
+      "primitive_calls": 3,
+      "fixture_checks_passed": true,
+      "stop": "completed",
+      "final_file_sha256": "d9647c1c79dc6691eee08570866241e5c683d4f40069591d3f1deb0a26b8c25a"
+    },
+    "hint": {
+      "model_decisions": 4,
+      "tools": [
+        "code_outline",
+        "read_file",
+        "edit_file"
+      ],
+      "child_dispatches": [],
+      "primitive_calls": 3,
+      "fixture_checks_passed": true,
+      "stop": "completed",
+      "final_file_sha256": "d9647c1c79dc6691eee08570866241e5c683d4f40069591d3f1deb0a26b8c25a"
+    },
+    "callable": {
+      "model_decisions": 3,
+      "tools": [
+        "trace_observe",
+        "edit_file"
+      ],
+      "child_dispatches": [
+        2
+      ],
+      "primitive_calls": 3,
+      "fixture_checks_passed": true,
+      "stop": "completed",
+      "final_file_sha256": "d9647c1c79dc6691eee08570866241e5c683d4f40069591d3f1deb0a26b8c25a"
+    }
+  },
+  "exploratory_before_prompt_alignment": {
+    "description": "Earlier callable configuration exposed the recipe in the tool schema alone, before the same system hint was installed in the hint and callable arms. Excluded from the three-arm comparison.",
+    "model_decisions": 4,
+    "tools": [
+      "code_outline",
+      "read_file",
+      "edit_file"
+    ],
+    "child_dispatches": [],
+    "primitive_calls": 3,
+    "fixture_checks_passed": true,
+    "stop": "completed",
+    "final_file_sha256": "d9647c1c79dc6691eee08570866241e5c683d4f40069591d3f1deb0a26b8c25a"
+  }
+}
