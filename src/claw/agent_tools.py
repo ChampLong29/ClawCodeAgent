@@ -32,6 +32,7 @@ class AgentTool:
     parameters: Dict[str, Any]
     handler: Callable[..., Any]
     tags: Optional[List[str]] = None
+    max_result_chars: Optional[int] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -50,6 +51,7 @@ class ToolExecutionContext:
     command_runner: Optional[Any] = None
     sandbox_backend: Optional[SandboxBackend] = None
     sandbox_handle: Optional[SandboxHandle] = None
+    tool_registry: Optional["ToolRegistry"] = None
 
 
 @dataclass
@@ -1058,7 +1060,7 @@ def execute_tool(
     context: Optional[ToolExecutionContext] = None,
 ) -> ToolExecutionResult:
     """Execute a tool by name with arguments."""
-    registry = default_tool_registry()
+    registry = context.tool_registry if context and context.tool_registry is not None else default_tool_registry()
     tool = registry.get(tool_name)
 
     if not tool:

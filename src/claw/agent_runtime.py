@@ -20,7 +20,7 @@ from .agent_types import (
     UsageStats,
 )
 from .agent_session import AgentSession
-from .agent_tools import ToolExecutionResult
+from .agent_tools import ToolExecutionResult, ToolRegistry
 from .agent_context import get_user_context, format_context_for_prompt
 from .agent_prompting import render_system_prompt
 from .agent_tools import execute_tool, execute_tool_streaming, default_tool_registry, ToolExecutionContext
@@ -160,6 +160,9 @@ class LocalCodingAgent:
     # Statistics
     usage: UsageStats = field(default_factory=UsageStats)
     turns: int = 0
+
+    # A run may install an isolated set of experimental tools.
+    tool_registry: Optional[ToolRegistry] = None
 
     def __post_init__(self):
         """Initialize the agent after construction."""
@@ -336,7 +339,7 @@ class LocalCodingAgent:
                     # Capture vt by value for closure
                     def _make_vt_handler(name: str, cfg: Dict[str, Any]):
                         return lambda **kwargs: _virtual_tool_handler(name, cfg, kwargs)
-                    default_tool_registry().register(AgentTool(
+                    (self.tool_registry or default_tool_registry()).register(AgentTool(
                         name=tool_name,
                         description=vt.get("description", f"Virtual tool: {tool_name}"),
                         parameters=vt.get("parameters", {"type": "object", "properties": {}}),
@@ -587,6 +590,7 @@ class LocalCodingAgent:
                 runtime_context=self.runtime_context,
                 permissions=dict(permissions),
                 command_runner=self.command_runner,
+                tool_registry=self.tool_registry,
             )
         handle = self._ensure_sandbox()
         effective_permissions = dict(permissions)
@@ -598,6 +602,7 @@ class LocalCodingAgent:
             permissions=effective_permissions,
             sandbox_backend=self.sandbox_backend,
             sandbox_handle=handle,
+            tool_registry=self.tool_registry,
         )
 
     @classmethod
@@ -1576,7 +1581,7 @@ class LocalCodingAgent:
                                             "ok": False,
                                             "error": error_msg,
                                             "selection_valid": (
-                                                default_tool_registry().get(
+                                                (self.tool_registry or default_tool_registry()).get(
                                                     self._tool_aliases.get(
                                                         tool_name, tool_name
                                                     )
@@ -1835,7 +1840,11 @@ class LocalCodingAgent:
                             result_event.event.payload.get("result_text", result_str)
                         )
                         # Truncate only after hooks had a chance to redact or annotate.
-                        truncated = truncate_tool_result(result_str)
+                        executed = (self.tool_registry or default_tool_registry()).get(actual_tool_name)
+                        if executed and executed.max_result_chars is not None:
+                            truncated = truncate_tool_result(result_str, executed.max_result_chars)
+                        else:
+                            truncated = truncate_tool_result(result_str)
                         self._trace(
                             "tool_result",
                             payload=result_payload,
@@ -2197,7 +2206,7 @@ class LocalCodingAgent:
         allowed_names: Optional[Set[str]] = None,
     ) -> List[Dict[str, Any]]:
         """Get tool specifications for the model, respecting blocked tools and adding virtuals."""
-        registry = default_tool_registry()
+        registry = self.tool_registry or default_tool_registry()
         tools = []
 
         is_anthropic = isinstance(self.client, AnthropicClient)
